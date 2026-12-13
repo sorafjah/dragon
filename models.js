@@ -139,10 +139,10 @@
     mouthGlow.visible = false;
     head.add(mouthGlow);
     const fireGrp = new T.Group();
-    fireGrp.position.set(0, -0.16, 0.95);
+    fireGrp.position.set(0, -0.2, 0.3);
     head.add(fireGrp);
     const fireLight = new T.PointLight(0xff8a30, 0, 7);
-    fireLight.position.set(0, 0, 0.8);
+    fireLight.position.set(0, 0, 0.5);
     fireGrp.add(fireLight);
     const fireGeo = new T.IcosahedronGeometry(1, 0);
     const parts = [];
@@ -485,7 +485,7 @@
     head.add(mesh(new T.CylinderGeometry(0.1, 0.12, 0.14, 6), mats.dark, 0, -0.04, 0));
     head.add(box(0.5, 0.26, 0.36, mats.gray, 0, 0.13, 0.02));
     head.add(box(0.52, 0.05, 0.38, mats.yellow, 0, 0.27, 0.02));
-    [[-0.13, 0.13, 0.075], [0.12, 0.15, 0.05], [0.13, 0.07, 0.04]].forEach(([x, y, rr]) => {
+    [[-0.13, 0.13, 0.075], [0.12, 0.15, 0.05]].forEach(([x, y, rr]) => {
       const lg = new T.CylinderGeometry(rr + 0.025, rr + 0.025, 0.06, 8);
       lg.rotateX(Math.PI / 2);
       head.add(mesh(lg, mats.dark, x, y, 0.21));
