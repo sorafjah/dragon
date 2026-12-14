@@ -252,7 +252,7 @@
       let breathing, openTarget;
       if (typeof root.userData.fire === 'boolean') {
         breathing = root.userData.fire;
-        openTarget = breathing ? 1 : 0;
+        openTarget = breathing || root.userData.mouthOpen ? 1 : 0;
       } else {
         const c = t % 5;
         openTarget = c > 1.0 && c < 3.4 ? 1 : 0;
@@ -284,6 +284,7 @@
       });
     };
     root.userData.fire = null;
+    root.userData.mouth = fireGrp;
     return root;
   }
 

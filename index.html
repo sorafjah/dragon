@@ -5,7 +5,7 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>ドラゴン3D（試作）</title>
-<meta name="claude:search" content="ドラゴンに乗って渓谷と洞窟を飛ぶ3Dアクションゲームの試作です。スティックで上下左右に動き、炎ボタンで火を噴いて、道をふさぐ氷をとかし、暗い洞窟のランタンに火をつけ、宝石を集めながらゴールを目指します。ローポリの3Dで、iPadのタッチ操作向け。フライトシューティングやレールシューターに近い遊びです。">
+<meta name="claude:search" content="ドラゴンに乗って空を飛ぶ3Dアクションゲームの試作です。ステージは けいこく・どうくつ・よぞら の3つ。急カーブやジグザグ、上り下りのあるコースを、スティックで上下左右に動いて進みます。わかれみちでは左右や上下の道を自分でえらびます。ほのおボタンで氷をとかしランタンに火をつけ、レーザーボタンで岩をこわし、まと・おばけ・ながれぼしをうちます。宝石とたからばこを集めてゴールをめざします。iPadのタッチ操作向けで、スマホやPCでも遊べます。レールシューター、フライトシューティングに近い遊びです。">
 <style>
 :root{--ink:#fff;--panel:rgba(20,16,30,.62);--fire:#ff6a2a;--gold:#ffd23a}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -20,19 +20,39 @@ button{font:inherit;cursor:pointer;touch-action:none}
 <canvas id="c"></canvas>
 
 <style>
-#hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;display:flex;align-items:center;gap:14px;pointer-events:none}
-.cnt{display:flex;gap:10px}
-.cnt div{background:var(--panel);border-radius:14px;padding:6px 12px;font-size:20px;font-weight:700;min-width:64px;text-align:center}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 14px 0;display:flex;align-items:center;gap:12px;pointer-events:none}
+.chip{background:var(--panel);border-radius:14px;padding:6px 12px;font-size:20px;font-weight:700;white-space:nowrap}
+.chip.gem{min-width:70px;text-align:center}
 .prog{flex:1;height:14px;background:var(--panel);border-radius:8px;overflow:hidden;max-width:420px;margin-left:auto}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb347,#ff6a2a)}
-.msg{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%) scale(.6);font-size:48px;font-weight:700;opacity:0;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.45);transition:transform .2s,opacity .2s}
+.msg{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.6);font-size:46px;font-weight:700;opacity:0;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.5);transition:transform .2s,opacity .2s;white-space:nowrap}
 .msg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.msg.ice{color:#bff0ff}.msg.lamp{color:#ffcc66}.msg.bump{color:#ff8a7a}
+.msg.ice{color:#bff0ff}.msg.lamp{color:#ffcc66}.msg.bump{color:#ff8a7a}.msg.rock{color:#ff9af0}.msg.enemy{color:#d8b8ff}
+.msg.chest,.msg.star,.msg.ring{color:var(--gold)}.msg.orb{color:#7ff0ff}.msg.choice{color:#a8ffb0}
+.msg.hint{font-size:30px;background:rgba(20,16,30,.7);padding:10px 20px;border-radius:16px;top:34%}
+#pops{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.pop{position:absolute;transform:translate(-50%,-50%);font-size:30px;font-weight:700;color:var(--gold);text-shadow:0 2px 0 rgba(0,0,0,.55);animation:popup .9s ease-out forwards}
+.pop.minus{color:#ff8a7a}.pop.orb{color:#7ff0ff}.pop.chest{font-size:44px}.pop.star{font-size:40px}
+@keyframes popup{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0}
+#flash.go{animation:flash .35s ease-out}
+@keyframes flash{0%{opacity:1}100%{opacity:0}}
+#choice{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:10px;pointer-events:none}
+#choice.v{flex-direction:column-reverse}
+.opt{background:var(--panel);border:3px solid rgba(255,255,255,.25);border-radius:16px;padding:6px 14px;display:flex;align-items:center;gap:10px;font-size:20px;min-width:150px;justify-content:space-between;transition:transform .15s}
+.opt span{font-size:26px;letter-spacing:2px}
+.opt b{white-space:nowrap}
+.opt.sel{border-color:#a8ffb0;background:rgba(40,110,60,.7);transform:scale(1.08)}
+#choice.locked .opt:not(.sel){opacity:.35}
 </style>
 <div id="hud" class="hide">
-  <div class="cnt"><div>💎 <span id="nGem">0</span></div><div>🧊 <span id="nIce">0</span></div><div>🏮 <span id="nLamp">0</span></div></div>
+  <div class="chip" id="stageName"></div>
+  <div class="chip gem">💎 <span id="nGem">0</span></div>
   <div class="prog"><i id="progFill"></i></div>
 </div>
+<div id="choice" class="hide"><div class="opt" id="optA"></div><div class="opt" id="optB"></div></div>
+<div id="pops"></div>
+<div id="flash"></div>
 <div id="msg" class="msg"></div>
 
 <style>
@@ -41,64 +61,89 @@ button{font:inherit;cursor:pointer;touch-action:none}
 #stickBase.on{background:rgba(255,255,255,.18)}
 #stickKnob{position:absolute;left:35px;top:35px;width:70px;height:70px;border-radius:50%;background:rgba(255,255,255,.75)}
 .hint{position:fixed;left:24px;bottom:calc(16px + env(safe-area-inset-bottom));font-size:15px;opacity:.75;pointer-events:none}
-#fireBtn{position:fixed;right:calc(28px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;border:4px solid #ffd2a8;background:radial-gradient(circle at 40% 35%,#ffb066,#ff5a1f 70%);color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 0 #a83210;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
-#fireBtn span{font-size:44px}
+.act{position:fixed;border-radius:50%;color:#fff;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;overflow:hidden}
+#fireBtn{right:calc(26px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:128px;height:128px;border:4px solid #ffd2a8;background:radial-gradient(circle at 40% 35%,#ffb066,#ff5a1f 70%);font-size:21px;box-shadow:0 6px 0 #a83210}
+#fireBtn span{font-size:42px}
 #fireBtn.on{transform:translateY(5px);box-shadow:0 1px 0 #a83210;filter:brightness(1.15)}
+#laserBtn{--e:1;right:calc(168px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));width:104px;height:104px;border:4px solid #bff4ff;background:#0f5f86;font-size:17px;box-shadow:0 6px 0 #0a3a56}
+#laserBtn::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--e)*100%);background:linear-gradient(#5fe8ff,#1aa0e0);z-index:0}
+#laserBtn>*{position:relative;z-index:1}
+#laserBtn span{font-size:34px}
+#laserBtn.on{transform:translateY(5px);box-shadow:0 1px 0 #0a3a56;filter:brightness(1.2)}
+#laserBtn.empty{filter:grayscale(.7) brightness(.8)}
 </style>
 <div id="ctrl" class="hide">
   <div id="touch"></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
   <div class="hint">ひだりがわを ゆびで うごかす</div>
-  <button id="fireBtn" aria-label="ほのお"><span>🔥</span>ほのお</button>
+  <button id="laserBtn" class="act" aria-label="レーザー"><span>⚡</span><b>レーザー</b></button>
+  <button id="fireBtn" class="act" aria-label="ほのお"><span>🔥</span><b>ほのお</b></button>
 </div>
 
 <style>
-.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,8,20,.45)}
-.card{background:rgba(24,20,40,.9);border-radius:24px;padding:26px 30px;max-width:560px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4)}
-.card h1{margin:0 0 4px;font-size:40px;color:var(--gold)}
-.card .sub{margin:0 0 18px;font-size:18px;opacity:.85}
-.rules{word-break:keep-all;overflow-wrap:anywhere;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;text-align:left;font-size:19px;margin:0 auto 22px;max-width:420px;align-items:center}
-.rules b{font-size:28px;text-align:center}
-.big{min-height:64px;min-width:220px;border:0;border-radius:18px;background:linear-gradient(#ff9b4a,#ff5a1f);color:#fff;font-size:28px;font-weight:700;box-shadow:0 5px 0 #a83210}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,8,20,.45);overflow:auto}
+.card{background:rgba(24,20,40,.92);border-radius:24px;padding:22px 26px;max-width:600px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.4);margin:auto}
+.card h1{margin:0 0 4px;font-size:38px;color:var(--gold)}
+.card .sub{margin:0 0 14px;font-size:18px;opacity:.85}
+.rules{word-break:keep-all;overflow-wrap:anywhere;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;text-align:left;font-size:18px;margin:0 auto 18px;max-width:470px;align-items:center}
+.rules b{font-size:26px;text-align:center}
+#stageBtns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.stageBtn{flex:1;min-width:140px;max-width:180px;min-height:120px;border:0;border-radius:18px;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 5px 0 rgba(0,0,0,.4)}
+.stageBtn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.stageBtn .ic{font-size:40px}.stageBtn .nm{font-size:24px;font-weight:700}.stageBtn .bs{font-size:18px;color:var(--gold)}
+.stageBtn.canyon{background:linear-gradient(#f0a060,#c4572e)}
+.stageBtn.cave{background:linear-gradient(#7a5ac8,#2f2b60)}
+.stageBtn.night{background:linear-gradient(#3a4aa8,#10123a)}
+.big{min-height:60px;min-width:180px;border:0;border-radius:18px;background:linear-gradient(#ff9b4a,#ff5a1f);color:#fff;font-size:24px;font-weight:700;box-shadow:0 5px 0 #a83210;margin:4px}
+.big.sub2{background:linear-gradient(#6a6a8a,#454560);box-shadow:0 5px 0 #26263a}
 .big:active{transform:translateY(4px);box-shadow:0 1px 0 #a83210}
-#stars{font-size:56px;color:var(--gold);letter-spacing:6px;margin:6px 0 10px}
-.res{display:grid;grid-template-columns:auto auto;gap:8px 18px;justify-content:center;font-size:22px;margin-bottom:22px}
+#stars{font-size:54px;color:var(--gold);letter-spacing:6px;margin:4px 0 8px}
+.res{display:grid;grid-template-columns:auto auto;gap:6px 18px;justify-content:center;font-size:20px;margin-bottom:16px;text-align:left}
+.route{font-size:19px;margin-bottom:16px;background:rgba(255,255,255,.08);border-radius:12px;padding:8px 12px}
 @media (max-width:560px){
-  .card h1{font-size:34px}.card{padding:20px 18px}.rules{font-size:17px}.sub{font-size:16px}
-  .cnt{gap:6px}.cnt div{font-size:16px;padding:5px 8px;min-width:46px}#hud{gap:8px;padding-left:8px;padding-right:8px}
-  #fireBtn{width:108px;height:108px;font-size:18px}#fireBtn span{font-size:36px}
-  .msg{font-size:36px}
+  .card h1{font-size:30px}.card{padding:16px 14px}.rules{font-size:15px;gap:6px 10px}.rules b{font-size:22px}.sub{font-size:15px}
+  .chip{font-size:15px;padding:5px 8px}.chip.gem{min-width:52px}#hud{gap:6px;padding-left:8px;padding-right:8px}
+  #fireBtn{width:100px;height:100px;font-size:16px;right:14px}#fireBtn span{font-size:32px}
+  #laserBtn{width:84px;height:84px;font-size:13px;right:20px;bottom:calc(150px + env(safe-area-inset-bottom))}#laserBtn span{font-size:26px}
+  .msg{font-size:32px}.msg.hint{font-size:20px}
+  .stageBtn{min-height:96px;min-width:92px}.stageBtn .ic{font-size:30px}.stageBtn .nm{font-size:18px}
+  .opt{min-width:120px;font-size:15px;padding:4px 10px}.opt span{font-size:20px}
+  .big{font-size:20px;min-width:140px}
 }
 </style>
 <div id="title" class="panel">
   <div class="card">
     <h1>ドラゴン3D<small style="font-size:.5em;margin-left:.3em">（試作）</small></h1>
-    <p class="sub">けいこく と どうくつ を とんで ゴールへ</p>
+    <p class="sub">みちを えらんで とんで、ゴールを めざそう</p>
     <div class="rules">
-      <b>👆</b><span>ひだりがわを ゆびで うごかすと、うえ・した・みぎ・ひだり に とぶ</span>
-      <b>🔥</b><span>ほのおボタンを おしているあいだ、ひを ふく</span>
-      <b>💎</b><span>ほうせきに さわって あつめる</span>
-      <b>🧊</b><span>こおりに ひを ふいて とかす（ぶつかると ゴツン）</span>
-      <b>🏮</b><span>どうくつの ランタンに ひを つける</span>
+      <b>👆</b><span>ひだりがわを ゆびで うごかして とぶ</span>
+      <b>🔥</b><span>ほのお：こおりを とかす・ランタンに ひを つける</span>
+      <b>⚡</b><span>レーザー：いわを こわす・まと・おばけ・ながれぼしを うつ（⚡を つかう）</span>
+      <b>🔀</b><span>わかれみちは じぶんで えらぶ。🎁 たからばこが あるかも</span>
     </div>
-    <button id="startBtn" class="big">スタート</button>
+    <div id="stageBtns"></div>
   </div>
 </div>
 <div id="result" class="panel hide">
   <div class="card">
-    <h1>ゴール！</h1>
+    <h1 id="resTitle">ゴール！</h1>
     <div id="stars"></div>
     <div class="res">
       <span>💎 ほうせき</span><b id="rGem"></b>
-      <span>🧊 こおり</span><b id="rIce"></b>
-      <span>🏮 ランタン</span><b id="rLamp"></b>
+      <span>🧊 とかした</span><b id="rIce"></b>
+      <span>🪨 こわした</span><b id="rRock"></b>
+      <span>👾 たおした</span><b id="rEnemy"></b>
+      <span>🎁 たからばこ</span><b id="rChest"></b>
     </div>
+    <div class="route">🔀 えらんだ みち：<b id="rRoute"></b></div>
+    <button id="nextBtn" class="big">つぎの ステージ</button>
     <button id="againBtn" class="big">もういちど</button>
+    <button id="menuBtn" class="big sub2">ステージを えらぶ</button>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="models.js?v=20261213b"></script>
-<script src="game.js?v=20261213"></script>
+<script src="models.js?v=20261214a"></script>
+<script src="game.js?v=20261214a"></script>
 </body>
 </html>
