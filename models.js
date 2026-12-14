@@ -320,13 +320,7 @@
       const band = new T.Mesh(bandGeo, o.band);
       band.position.x = side * o.x;
       g.add(band);
-      for (let i = 0; i < N; i++) {
-        const m = new T.Mesh(linkGeo, o.link);
-        m.position.x = side * o.x;
-        m.userData.s0 = (i * P) / N;
-        g.add(m);
-        links.push(m);
-      }
+      for (let i = 0; i < N; i++) links.push({ x: side * o.x, s0: (i * P) / N });   // 板は あとで まとめて1回で描く
       o.wheelZ.forEach((z, k) => {
         const wr = k === 0 || k === o.wheelZ.length - 1 ? r * 0.85 : r * 0.68;
         const w = new T.Group();
@@ -343,8 +337,14 @@
         wheels.push(w);
       });
     });
+    // キャタピラの板（左右ぜんぶ）を InstancedMesh で1回に描く
+    const inst = new T.InstancedMesh(linkGeo, o.link, links.length);
+    inst.frustumCulled = false;
+    g.add(inst);
+    const dm = new T.Object3D();
     function update(dist) {
-      links.forEach((m) => place(m, m.userData.s0 + dist));
+      links.forEach((l, i) => { dm.position.x = l.x; place(dm, l.s0 + dist); dm.updateMatrix(); inst.setMatrixAt(i, dm.matrix); });
+      inst.instanceMatrix.needsUpdate = true;
       wheels.forEach((w) => (w.rotation.x = dist / R));
     }
     update(0);
@@ -675,6 +675,7 @@
       }
     });
 
+    g.userData.parts = { body, cara, claws, tail, fan, legs };   // ゲームで動かす・当たり判定に使う
     g.userData.view = { dist: 8, target: [0, 0.7, 0.5], title: 'ザリガニ' };
     g.userData.update = (t) => {
       body.rotation.x = Math.sin(t * 1.3) * 0.03 - 0.04;
@@ -916,4 +917,165 @@
   }
 
   root.Models = { dragon, mech, crayfish, excavator };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+/* ---- かるくする仕組み（2026-12-14 追加）----
+   モデルを作ったあと、いっしょに動く部品どうしを1つにまとめて、描く回数（ドローコール）をへらす。
+   見た目と動きはそのまま。動く部品・userData.parts で使う部品はまとめない。
+   もとのまま使いたいとき： Models.xxx.raw() */
+(function (root) {
+  const T = root.THREE;
+  const Models = root.Models || (root.Models = {});
+  if (!Models.__lite) {
+    const list = (o) => { const a = []; o.traverse((n) => a.push(n)); return a; };
+    function snap(n) {
+      const m = n.material && !Array.isArray(n.material) ? n.material : null;
+      return [n.position.x, n.position.y, n.position.z, n.quaternion.x, n.quaternion.y, n.quaternion.z, n.quaternion.w,
+        n.scale.x, n.scale.y, n.scale.z, n.visible ? 1 : 0, n.material ? (m ? m.uuid : 'arr') : '', n.geometry ? n.geometry.uuid : '',
+        m && m.color ? m.color.getHex() : 0, m && m.emissive ? m.emissive.getHex() : 0, m && m.emissiveIntensity !== undefined ? m.emissiveIntensity : 0,
+        m ? m.opacity : 0, m && m.visible === false ? 0 : 1];
+    }
+    // 色だけちがう材質は、色を頂点にうつして1つにまとめる
+    const SIMPLE = { MeshStandardMaterial: 1, MeshBasicMaterial: 1, MeshLambertMaterial: 1, MeshPhongMaterial: 1 };
+    function matSig(m) {
+      if (!SIMPLE[m.type] || m.map || m.alphaMap || m.envMap || m.emissiveMap || m.normalMap || m.wireframe) return 'u' + m.uuid;
+      return [m.type, m.flatShading, m.roughness, m.metalness, m.emissive ? m.emissive.getHex() : '', m.emissiveIntensity, m.transparent, m.opacity,
+        m.side, m.depthWrite, m.depthTest, m.blending, m.fog, m.shininess, m.specular ? m.specular.getHex() : '', m.toneMapped].join(',');
+    }
+    function analyze(make, args) {
+      const keepR = Math.random;
+      let seed = 7; Math.random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+      let p;
+      try { p = make.apply(null, args); } finally { Math.random = keepR; }
+      const nodes = list(p), base = nodes.map(snap), moved = new Set();
+      const ud = p.userData || {};
+      const check = () => nodes.forEach((n, i) => {
+        if (moved.has(i)) return;
+        const s = snap(n), b = base[i];
+        for (let k = 0; k < s.length; k++) {
+          if (typeof s[k] === 'number' ? Math.abs(s[k] - b[k]) > 1e-5 : s[k] !== b[k]) { moved.add(i); return; }
+        }
+      });
+      let t = 0;
+      const run = (sec, each) => { for (let k = 0; k < sec * 20; k++) { t += 0.05; if (each) each(k); if (ud.update) ud.update(t); check(); } };
+      if (ud.update) {
+        run(14);
+        if ('fire' in ud) { ud.fire = true; run(3); ud.fire = false; run(1); ud.fire = null; }
+        if ('mouthOpen' in ud) { ud.mouthOpen = true; run(1); ud.mouthOpen = false; run(1); }
+        (ud.actions || []).forEach(([a]) => { ud.act(a); run(5); });
+        if (ud.input) {
+          ud.mode = 'game';
+          const inp = ud.input, keys = Object.keys(inp);
+          run(8, (k) => {
+            if (k % 10) return;
+            keys.forEach((key) => { const v = inp[key]; inp[key] = typeof v === 'boolean' ? Math.random() < 0.5 : Math.random() * 2 - 1; });
+            if (ud.slash && k % 40 === 0) ud.slash();
+            if (ud.drive) ud.drive(Math.random(), Math.random());
+          });
+        }
+      }
+      if (list(p).length !== nodes.length) return null;                     // 動いているあいだに部品がふえる・へるモデルは さわらない
+      const keep = new Set();
+      const mark = (v, d) => {
+        if (!v || d > 3) return;
+        if (v.isObject3D) { const i = nodes.indexOf(v); if (i >= 0) keep.add(i); return; }
+        if (Array.isArray(v)) v.forEach((x) => mark(x, d + 1));
+        else if (typeof v === 'object' && v.constructor === Object) Object.values(v).forEach((x) => mark(x, d + 1));
+      };
+      Object.keys(ud).forEach((k) => { if (k !== 'update' && k !== 'view') mark(ud[k], 0); });
+      return { n: nodes.length, moved, keep };
+    }
+    const m4 = new T.Matrix4();
+    function merge(items, strict) {
+      const geos = items.map(({ mesh, mat }) => {
+        const g = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone());
+        g.applyMatrix4(mat);
+        const c = (!strict && mesh.material.color) || new T.Color(1, 1, 1);
+        const has = mesh.material.vertexColors && g.attributes.color;
+        const ca = new Float32Array(g.attributes.position.count * 3);
+        for (let i = 0; i < g.attributes.position.count; i++) {
+          ca[i * 3] = c.r * (has ? g.attributes.color.getX(i) : 1);
+          ca[i * 3 + 1] = c.g * (has ? g.attributes.color.getY(i) : 1);
+          ca[i * 3 + 2] = c.b * (has ? g.attributes.color.getZ(i) : 1);
+        }
+        g.setAttribute('color', new T.BufferAttribute(ca, 3));
+        Object.keys(g.attributes).forEach((k) => { if (k !== 'position' && k !== 'normal' && k !== 'color' && k !== 'uv') g.deleteAttribute(k); });
+        if (g.attributes.uv && !mesh.material.map) g.deleteAttribute('uv');
+        if (mat.determinant() < 0) {                                          // 鏡うつしの部品は 面のむきを もどす
+          Object.values(g.attributes).forEach((a) => {
+            const s = a.itemSize, arr = a.array;
+            for (let i = 0; i < a.count; i += 3) for (let c = 0; c < s; c++) { const x = arr[(i + 1) * s + c]; arr[(i + 1) * s + c] = arr[(i + 2) * s + c]; arr[(i + 2) * s + c] = x; }
+          });
+        }
+        return g;
+      });
+      const out = new T.BufferGeometry();
+      Object.keys(geos[0].attributes).forEach((name) => {
+        const s = geos[0].attributes[name].itemSize;
+        let n = 0; geos.forEach((g) => { n += g.attributes[name].array.length; });
+        const arr = new Float32Array(n);
+        let o = 0; geos.forEach((g) => { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; });
+        out.setAttribute(name, new T.BufferAttribute(arr, s));
+      });
+      geos.forEach((g) => g.dispose());
+      return out;
+    }
+    function apply(obj, plan, strict) {
+      const nodes = list(obj);
+      if (!plan || nodes.length !== plan.n) return 0;
+      obj.updateMatrixWorld(true);
+      const idx = new Map(nodes.map((n, i) => [n, i]));
+      const boundary = (n) => n === obj || plan.moved.has(idx.get(n)) || plan.keep.has(idx.get(n));
+      const groups = new Map();
+      nodes.forEach((n, i) => {
+        if (!n.isMesh || n.isSkinnedMesh || n.isInstancedMesh || n.children.length || !n.visible || Array.isArray(n.material)) return;
+        if (plan.moved.has(i) || plan.keep.has(i) || n.renderOrder || n.onBeforeRender !== T.Object3D.prototype.onBeforeRender) return;
+        let r = n.parent;
+        while (!boundary(r)) r = r.parent;
+        const ms = strict ? 'u' + n.material.uuid : matSig(n.material);
+        const sig = Object.keys(n.geometry.attributes).filter((k) => k !== 'color' && (k !== 'uv' || n.material.map)).sort().join(',');
+        const key = idx.get(r) + '|' + ms + '|' + sig;
+        if (!groups.has(key)) groups.set(key, { r, ms, items: [] });
+        m4.copy(r.matrixWorld).invert().multiply(n.matrixWorld);
+        groups.get(key).items.push({ mesh: n, mat: m4.clone() });
+      });
+      let saved = 0;
+      const mats = new Map();
+      groups.forEach(({ r, ms, items }) => {
+        if (items.length < 2) return;
+        if (strict) mats.set(ms, items[0].mesh.material);
+        if (!mats.has(ms)) { const mm = items[0].mesh.material.clone(); if (mm.color) mm.color.setRGB(1, 1, 1); mm.vertexColors = true; mats.set(ms, mm); }
+        const m = new T.Mesh(merge(items, strict), mats.get(ms));
+        m.name = 'lite';
+        r.add(m);
+        items.forEach(({ mesh }) => mesh.parent.remove(mesh));
+        saved += items.length - 1;
+      });
+      return saved;
+    }
+    // 動かない かざりを まとめる（材質はそのまま。ゲームのしょうがいぶつ用）
+    Models.__mergeStatic = (obj, keepObjs) => {
+      try {
+        const nodes = list(obj), keep = new Set();
+        (keepObjs || []).forEach((k) => list(k).forEach((n) => keep.add(nodes.indexOf(n))));
+        return apply(obj, { n: nodes.length, moved: new Set(), keep }, true);
+      } catch (e) { return 0; }
+    };
+    Models.__lite = function (make) {
+      if (!make || make.raw) return make;
+      let plan;
+      const f = function () {
+        const obj = make.apply(this, arguments);
+        try {
+          if (plan === undefined) plan = analyze(make, arguments);
+          apply(obj, plan);
+        } catch (e) { console.warn('かるくする仕組みを とばしました', e); }
+        return obj;
+      };
+      f.raw = make;
+      return f;
+    };
+  }
+  ['dragon', 'mech', 'crayfish', 'excavator'].forEach((k) => { if (Models[k]) Models[k] = Models.__lite(Models[k]); });
 })(typeof window !== 'undefined' ? window : globalThis);

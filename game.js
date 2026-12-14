@@ -738,6 +738,12 @@
       case 'target': o = Object.assign(makeTarget(), { r: 1.9, hp: 1 }); break;
       case 'lamp': o = Object.assign(makeLantern(), { r: 1.4, need: 0.3 }); break;
     }
+    if (Models.__mergeStatic) {                                    // 動かない部品を まとめて かるく（動く部品は そのまま）
+      if (['ice', 'icegate', 'rock', 'rockgate', 'spike', 'target', 'ghost', 'boss'].includes(type)) Models.__mergeStatic(o.mesh);
+      else if (type === 'bat') Models.__mergeStatic(o.mesh, o.wings);
+      else if (type === 'lamp') Models.__mergeStatic(o.mesh, [o.glass, o.halo]);
+      else if (type === 'chest') Models.__mergeStatic(o.mesh, [o.lid]);
+    }
     const e = Object.assign(o, { type, s, ox, oy, bx: ox, by: oy, lane: lanes || null, ph: rnd() * 6.28, val: VAL[type] || 0 }, extra || {});
     placeObj(e.mesh, s, ox, oy);
     e.hp0 = e.hp || 0;
