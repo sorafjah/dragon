@@ -23,37 +23,32 @@
 
   const STAGES = [
     {
-      id: 'canyon', name: 'けいこく', icon: '🏜️', kind: 'canyon', seed: 11, Lmax: 15, lock: 7, speed: 16,
+      id: 'canyon', name: 'けいこく', icon: '🏜️', kind: 'canyon', seed: 11, Lmax: 15, lock: 7, speed: 10,
       segs: [S(40), Tn(90, 34), S(26), ...ZIG(100, 20), S(24),
-        Fk('x', 170, ['icegate', 'chest', 'gems'], ['gems', 'bat', 'orb', 'gems']),
+        Fk('x', 170, ['icegate', 'chest', 'gems'], ['gems', 'bat', 'target', 'gems']),
         S(24), Tn(-90, 30, 14), S(20), V(60, 18), Tn(90, 26), S(16), V(50, -20),
         Fk('x', 170, ['rockgate', 'chest', 'gems'], ['gems', 'ice', 'ring', 'gems'], 30),
         S(20), ...ZIG(110, 22), S(30), Tn(-90, 30), S(40)],
-      pool: ['gems', 'ice', 'gems', 'rock', 'orb', 'gems', 'bat', 'target', 'gems', 'ring'],
+      pool: ['gems', 'ice', 'gems', 'rock', 'spike', 'gems', 'bat', 'target', 'gems', 'ring', 'spike'],
     },
     {
-      id: 'cave', name: 'どうくつ', icon: '💎', kind: 'cave', seed: 22, Lmax: 10, lock: 4, speed: 15,
+      id: 'cave', name: 'どうくつ', icon: '💎', kind: 'cave', seed: 22, Lmax: 10, lock: 4, speed: 9,
       segs: [S(30), V(60, -22), Tn(90, 26), S(16),
-        Fk('y', 160, ['gems', 'bat', 'orb', 'gems'], ['icegate', 'chest', 'lamp']),
+        Fk('y', 160, ['gems', 'bat', 'spike', 'gems'], ['icegate', 'chest', 'lamp']),
         S(16), V(70, 28), Tn(-90, 24), S(70, { big: 1.8 }), ...ZIG(100, 20), S(10),
         Fk('x', 160, ['rockgate', 'chest', 'lamp'], ['gems', 'bat', 'gems', 'bat']),
         S(16), Tn(90, 26, -16), V(50, -18),
-        Fk('y', 150, ['rock', 'gems', 'orb'], ['icegate', 'chest']),
+        Fk('y', 150, ['rock', 'gems', 'spike'], ['icegate', 'chest']),
         S(20), Tn(-80, 28), S(40)],
-      pool: ['gems', 'lamp', 'bat', 'gems', 'ice', 'orb', 'rock', 'lamp', 'gems', 'bat'],
+      pool: ['gems', 'lamp', 'bat', 'spike', 'gems', 'ice', 'spike', 'rock', 'lamp', 'gems', 'bat', 'spike'],
     },
     {
-      id: 'night', name: 'よぞら', icon: '🌙', kind: 'night', seed: 33, Lmax: 13, lock: 6, speed: 18,
-      segs: [S(40), V(50, 20), Tn(90, 40), S(20),
-        Fk('x', 170, ['ghost', 'gems', 'ghost', 'chest'], ['ring', 'ring', 'gems', 'ring'], -40),
-        S(20), ...ZIG(120, 26), V(60, -30), Tn(-120, 36),
-        Fk('y', 170, ['ring', 'ghost', 'orb', 'ring'], ['rockgate', 'chest', 'gems']),
-        S(20), V(40, 24), Tn(90, 34), S(40)],
-      pool: ['ring', 'gems', 'ghost', 'ring', 'orb', 'gems', 'target', 'ghost', 'ring', 'gems'],
+      id: 'night', name: 'よぞら', icon: '🌙', kind: 'night', seed: 33, Lmax: 0, lock: 0, speed: 11,
+      segs: [S(40), V(50, 16), Tn(70, 70), S(30), Tn(-60, 70), V(50, -16), S(30), Tn(-70, 70), S(40), V(40, 14), Tn(80, 70), S(30), Tn(-50, 80), S(220)],
+      pool: ['ghost', 'gems', 'flock', 'target', 'ring', 'ghost', 'flock', 'gems', 'target', 'ghost', 'ring', 'flock'],
     },
   ];
-  const ICON = { icegate: '🧊', rockgate: '🪨', chest: '🎁', gems: '💎', bat: '🦇', ghost: '👻', orb: '⚡', ice: '🧊', rock: '🪨', ring: '⭕', lamp: '🏮', target: '🎯' };
-  const VAL = { gem: 1, ice: 2, chest: 15, rock: 3, bat: 3, ghost: 3, target: 5, ring: 1, lamp: 1, star: 10 };
+  const VAL = { gem: 1, ice: 2, chest: 15, rock: 3, bat: 3, ghost: 3, target: 5, ring: 1, lamp: 1, spike: 2, boss: 30 };
 
   // ---------- コース ----------
   const DS = 2, START = 24;
@@ -198,6 +193,21 @@
   const boxGeo = keep(new T.BoxGeometry(1, 1, 1));
   const icoGeo = keep(new T.IcosahedronGeometry(1, 0));
   const cloudGeo = keep(new T.IcosahedronGeometry(1, 1));
+
+  // まわりの光（敵＝赤、たから＝金）
+  const glowTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return new T.CanvasTexture(cv);
+  })();
+  function glow(color, size, op) {
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: op || 0.75, blending: T.AdditiveBlending, depthWrite: false }));
+    sp.scale.setScalar(size);
+    return sp;
+  }
+  const DANGER = 0xff2a2a;
 
   // 絵文字バッジ（何をすればいいかのヒント）
   const badgeTex = {};
@@ -460,13 +470,13 @@
     g.traverse((m) => { if (m.isMesh) m.geometry.dispose(); });
   }
   function buildNight() {
-    for (let s = 0; s < LEN; s += 7) {
+    for (let s = 0; s < LEN; s += 16) {
       const L = lane(s).L, ax = LN.f ? LN.f.axis : null;
       [-1, 1].forEach((sd) => {
         const sz = rr(2, 4);
-        if (rnd() < 0.7) cloud(s + rr(-2, 2), sd * (rr(15, 24) + sz * 1.3 + (ax === 'x' ? L : 0)), rr(-7, 9) + (ax === 'y' ? sd * L * 0.5 : 0), sz);
+        if (rnd() < 0.45) cloud(s + rr(-2, 2), sd * (rr(15, 24) + sz * 1.3 + (ax === 'x' ? L : 0)), rr(-7, 9) + (ax === 'y' ? sd * L * 0.5 : 0), sz);
       });
-      if (rnd() < 0.35) cloud(s, rr(-20, 20), rr(-16, -11) - (ax === 'y' ? L : 0), rr(3, 5));
+      if (rnd() < 0.2) cloud(s, rr(-20, 20), rr(-16, -11) - (ax === 'y' ? L : 0), rr(3, 5));
       if (LN.f && L > 7 && rnd() < 0.8) {
         const sz = (L - 6.5) * 0.42;
         if (ax === 'x') cloud(s, rr(-0.5, 0.5), rr(-5, 7), sz); else cloud(s, rr(-8, 8), 1 + rr(-0.5, 0.5), sz);
@@ -596,11 +606,12 @@
     const lock = new T.Mesh(boxGeo, goldMat); lock.scale.set(0.3, 0.35, 0.1); lock.position.set(0, 0.05, -1.32); lid.add(lock);
     g.add(lid);
     for (let k = 0; k < 4; k++) { const gm = new T.Mesh(gemGeo, gemMat); gm.position.set(rr(-0.6, 0.6), 0.6, rr(-0.3, 0.3)); gm.scale.setScalar(0.6); g.add(gm); }
+    const gl = glow(0xffd23a, 4.5, 0.55); gl.position.y = 0.4; g.add(gl);
     g.scale.setScalar(1.25);
     return { mesh: g, lid };
   }
-  const batMat = new T.MeshStandardMaterial({ color: 0x4a2a6a, flatShading: true });
-  const wingMat = new T.MeshStandardMaterial({ color: 0x5a3080, flatShading: true, side: T.DoubleSide });
+  const batMat = new T.MeshStandardMaterial({ color: 0x8a4ac0, emissive: 0x5a1a90, emissiveIntensity: 0.8, flatShading: true });
+  const wingMat = new T.MeshStandardMaterial({ color: 0x9a5ad0, emissive: 0x4a1a80, emissiveIntensity: 0.7, flatShading: true, side: T.DoubleSide });
   const eyeRed = new T.MeshBasicMaterial({ color: 0xff3030 });
   const wingGeo = (() => {
     const sh = new T.Shape();
@@ -612,14 +623,15 @@
     const b = new T.Mesh(icoGeo, batMat); b.scale.set(0.45, 0.5, 0.45); g.add(b);
     [-1, 1].forEach((sd) => {
       const ear = new T.Mesh(new T.ConeGeometry(0.13, 0.4, 4), batMat); ear.position.set(sd * 0.2, 0.5, 0); g.add(ear);
-      const eye = new T.Mesh(icoGeo, eyeRed); eye.scale.setScalar(0.09); eye.position.set(sd * 0.16, 0.12, -0.4); g.add(eye);
+      const eye = new T.Mesh(icoGeo, eyeRed); eye.scale.setScalar(0.13); eye.position.set(sd * 0.16, 0.12, -0.4); g.add(eye);
     });
     const wings = [-1, 1].map((sd) => {
       const p = new T.Group(); p.position.x = sd * 0.3; p.scale.x = sd;
       const w = new T.Mesh(wingGeo, wingMat); w.rotation.x = Math.PI / 2; p.add(w);
       g.add(p); return p;
     });
-    g.scale.setScalar(1.35);
+    g.add(glow(DANGER, 2.6, 0.6));
+    g.scale.setScalar(1.7);
     return { mesh: g, wings };
   }
   const ghostMat = new T.MeshStandardMaterial({ color: 0xe8e0ff, emissive: 0x6a5aa8, emissiveIntensity: 0.7, flatShading: true, transparent: true, opacity: 0.88 });
@@ -630,9 +642,33 @@
     const tail = new T.Mesh(new T.ConeGeometry(0.9, 1.3, 10, 1, true), ghostMat); tail.rotation.x = Math.PI; tail.position.y = -1.0; g.add(tail);
     [-1, 1].forEach((sd) => { const e = new T.Mesh(icoGeo, blackMat); e.scale.set(0.16, 0.22, 0.1); e.position.set(sd * 0.3, 0.2, -0.82); g.add(e); });
     const mo = new T.Mesh(icoGeo, blackMat); mo.scale.set(0.2, 0.12, 0.08); mo.position.set(0, -0.2, -0.86); g.add(mo);
-    const bd = badge('⚡', '#21b8e8', 1.0); bd.position.set(0, 1.8, 0); g.add(bd);
+    g.add(glow(DANGER, 3.6, 0.55));
     g.scale.setScalar(1.25);
+    return { mesh: g, body: b };
+  }
+  const spikeMats = {
+    cave: new T.MeshStandardMaterial({ color: 0x9ff0ff, emissive: 0x3ac8ff, emissiveIntensity: 0.6, flatShading: true, roughness: 0.2 }),
+    canyon: new T.MeshStandardMaterial({ color: 0x8a4a2a, flatShading: true, roughness: 0.9 }),
+  };
+  function makeSpike() {
+    const g = new T.Group();
+    const m = spikeMats[ST.kind === 'cave' ? 'cave' : 'canyon'];
+    const c = new T.Mesh(new T.ConeGeometry(0.75, 3.2, 5), m); c.rotation.x = Math.PI; g.add(c);
+    for (let k = 0; k < 3; k++) {
+      const c2 = new T.Mesh(new T.ConeGeometry(0.35, 1.6, 5), m);
+      c2.rotation.set(Math.PI + rr(-0.5, 0.5), 0, rr(-0.5, 0.5)); c2.position.set(rr(-0.5, 0.5), 0.4, rr(-0.4, 0.4)); g.add(c2);
+    }
+    g.add(glow(DANGER, 3.4, 0.55));
     return { mesh: g };
+  }
+  function makeBoss() {
+    const g = makeGhost();
+    g.body.material = new T.MeshStandardMaterial({ color: 0xc8a8ff, emissive: 0x6a2ab8, emissiveIntensity: 0.9, flatShading: true, transparent: true, opacity: 0.92 });
+    const crown = new T.Group();
+    for (let k = 0; k < 5; k++) { const sp = new T.Mesh(new T.ConeGeometry(0.16, 0.6, 4), goldMat); sp.position.set(Math.cos(k / 5 * 6.28) * 0.5, 0, Math.sin(k / 5 * 6.28) * 0.5); crown.add(sp); }
+    crown.position.y = 1.05; g.mesh.add(crown);
+    g.mesh.scale.setScalar(3.6);
+    return { mesh: g.mesh };
   }
   function makeOrb() {
     const g = new T.Group();
@@ -659,8 +695,7 @@
     const disc = new T.Mesh(new T.CylinderGeometry(1.5, 1.5, 0.25, 20), [side, new T.MeshBasicMaterial({ map: targetTex }), side]);
     disc.rotation.x = -Math.PI / 2;
     g.add(disc);
-    const post = new T.Mesh(boxGeo, side); post.scale.set(0.2, 5, 0.2); post.position.set(0, -3.2, 0.2); g.add(post);
-    const bd = badge('⚡', '#21b8e8', 1.0); bd.position.set(0, 2.2, 0); g.add(bd);
+    if (ST.kind === 'canyon') { const post = new T.Mesh(boxGeo, side); post.scale.set(0.2, 5, 0.2); post.position.set(0, -3.2, 0.2); g.add(post); }
     return { mesh: g, disc };
   }
   function makeLantern() {
@@ -692,20 +727,20 @@
       case 'gem': o = { mesh: new T.Mesh(gemGeo, gemMat), r: 1.7 }; break;
       case 'ice': o = Object.assign(makeIce(), { r: 2.1, need: 0.45 }); break;
       case 'icegate': o = Object.assign(makeIceGate(rg.rx * 1.05, rg.ry * 1.05), { r: 9, need: 0.8, gate: true }); break;
-      case 'rock': o = Object.assign(makeRock(), { r: 2.0, need: 0.3 }); break;
-      case 'rockgate': o = Object.assign(makeRockGate(rg.rx * 1.05, rg.ry * 1.05), { r: 9, need: 0.7, gate: true }); break;
+      case 'rock': o = Object.assign(makeRock(), { r: 2.0, hp: 3 }); break;
+      case 'rockgate': o = Object.assign(makeRockGate(rg.rx * 1.05, rg.ry * 1.05), { r: 9, hp: 6, gate: true }); break;
       case 'chest': o = Object.assign(makeChest(), { r: 3.4 }); break;
-      case 'bat': o = Object.assign(makeBat(), { r: 1.7, need: 0.15 }); break;
-      case 'ghost': o = Object.assign(makeGhost(), { r: 1.8, need: 0.25 }); break;
-      case 'orb': o = Object.assign(makeOrb(), { r: 1.9 }); break;
+      case 'bat': o = Object.assign(makeBat(), { r: 1.9, need: 0.15, hp: 1, enemy: true }); break;
+      case 'ghost': o = Object.assign(makeGhost(), { r: 1.9, need: 0.3, hp: 2, enemy: true }); break;
+      case 'spike': o = Object.assign(makeSpike(), { r: 1.6, need: 0.2, hp: 1, enemy: true }); break;
+      case 'boss': o = Object.assign(makeBoss(), { r: 4.2, need: 99, hp: 24, enemy: true }); break;
       case 'ring': o = Object.assign(makeRing(), { r: 2.1 }); break;
-      case 'target': o = Object.assign(makeTarget(), { r: 1.6, need: 0.12 }); break;
+      case 'target': o = Object.assign(makeTarget(), { r: 1.9, hp: 1 }); break;
       case 'lamp': o = Object.assign(makeLantern(), { r: 1.4, need: 0.3 }); break;
-      case 'star': o = Object.assign(makeStar(), { r: 3.2, need: 0.08 }); break;
     }
     const e = Object.assign(o, { type, s, ox, oy, bx: ox, by: oy, lane: lanes || null, ph: rnd() * 6.28, val: VAL[type] || 0 }, extra || {});
     placeObj(e.mesh, s, ox, oy);
-    if (type === 'star') e.mesh.visible = false;
+    e.hp0 = e.hp || 0;
     ents.push(e);
     return e;
   }
@@ -725,7 +760,7 @@
         }
         return 14;
       }
-      case 'ice': case 'rock': case 'orb': case 'ghost': case 'ring': {
+      case 'ice': case 'rock': case 'ghost': case 'ring': {
         const [ox, oy] = inR(rr(-0.55, 0.55), rr(-0.45, 0.5));
         addEnt(kind, s, ox, oy, lanes);
         return 0;
@@ -736,11 +771,20 @@
         addEnt('lamp', s, r.cx + sd * r.rx * 0.65, r.cy - r.ry * 0.55, lanes);
         return 0;
       }
-      case 'target': {
+      case 'target': {                                   // まと：とぶ はんいの中に 3まい
         const sd = rnd() < 0.5 ? -1 : 1;
-        if (ST.kind === 'canyon') addEnt('target', s, r.cx + sd * (r.rx + 2.4), r.cy + r.ry * 0.55, lanes);
-        else addEnt('target', s, r.cx + sd * (r.rx + 3), r.cy + r.ry * 0.9, lanes);
+        for (let k = 0; k < 3; k++) addEnt('target', s + k * 6, r.cx + sd * r.rx * (0.55 - k * 0.5), r.cy + r.ry * (0.35 - k * 0.1), lanes);
+        return 12;
+      }
+      case 'spike': {                                    // うえから おちてくる トゲ
+        const [ox] = inR(rr(-0.5, 0.5), 0);
+        addEnt('spike', s, ox, r.cy + r.ry + 0.8, lanes, { fall: 0 });
         return 0;
+      }
+      case 'flock': {                                    // コウモリの むれが 横から とんでくる
+        const sd = rnd() < 0.5 ? -1 : 1, y0 = r.cy + rr(-0.3, 0.4) * r.ry;
+        for (let k = 0; k < 5; k++) addEnt('bat', s + Math.abs(k - 2) * 2.5, sd * (r.rx + 6 + Math.abs(k - 2) * 1.5), y0 + (k - 2) * 1.1, lanes, { sweep: sd, sweepT: -1 });
+        return 6;
       }
       case 'icegate': case 'rockgate': addEnt(kind, s, r.cx, r.cy, lanes); return 0;
       case 'chest': addEnt('chest', s, r.cx, r.cy - r.ry * 0.25, lanes); return 0;
@@ -748,11 +792,33 @@
     return 0;
   }
 
+  function arrowSign(txt, col) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    const x = cv.getContext('2d');
+    x.fillStyle = col; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 8; x.strokeStyle = '#fff'; x.stroke();
+    x.fillStyle = '#fff'; x.font = 'bold 92px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 64, 70);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(cv), depthWrite: false }));
+    sp.scale.setScalar(3.2);
+    return sp;
+  }
+  function placeSigns() {
+    forks.forEach((f) => {
+      [[-1, f.axis === 'x' ? '←' : '↓'], [1, f.axis === 'x' ? '→' : '↑']].forEach(([sd, txt]) => {
+        const sS = f.s0 + f.ramp * 0.9;
+        const rg = regionAt(sS, sd);
+        const sp = arrowSign(txt, sd < 0 ? '#2f8fe0' : '#e0702f');
+        sp.position.copy(worldAt(sS, rg.cx + (f.axis === 'x' ? 0 : sd * 1.5), rg.cy + (f.axis === 'x' ? rg.ry * 0.55 : 0), new T.Vector3()));
+        world.add(sp);
+      });
+    });
+  }
   let MAX = 0;
   function placeAll() {
     ents = [];
     let s = START + 40, pi = 0;
-    while (s < GOAL - 40) {
+    const lastS = ST.kind === 'night' ? GOAL - 200 : GOAL - 40;
+    while (s < lastS) {
       const inF = forks.find((f) => s > f.s0 - 16 && s < f.s1 + 10);
       if (inF) { s = inF.s1 + 12; continue; }
       const kind = ST.pool[pi++ % ST.pool.length];
@@ -764,7 +830,7 @@
         list.forEach((k, i) => placeGroup(k, p0 + i * gap, side, f));
       });
     });
-    if (ST.kind === 'night') for (let t = START + 140; t < GOAL - 80; t += 190) addEnt('star', t, 0, 0, null, { trig: t, side: rnd() < 0.5 ? -1 : 1 });
+    if (ST.kind === 'night') addEnt('boss', GOAL - 150, 0, 2, null, { trig: GOAL - 180 });
     // 満点（わかれみちは 多い方）
     MAX = 0;
     ents.forEach((e) => { if (!e.lane) MAX += e.val; });
@@ -839,15 +905,46 @@
   }
   lines.visible = false;
   camera.add(lines);
-  // レーザー
+  // レーザー（まえに まっすぐ とぶ 青い たま）
+  const bolts = [];
+  const boltCoreGeo = new T.CylinderGeometry(0.12, 0.12, 2.4, 6).rotateX(Math.PI / 2);
+  const boltGlowGeo = new T.CylinderGeometry(0.34, 0.34, 3.0, 8).rotateX(Math.PI / 2);
+  const boltCoreMat = new T.MeshBasicMaterial({ color: 0x8fc0ff, fog: false });
+  const boltGlowMat = new T.MeshBasicMaterial({ color: 0x1640e8, transparent: true, opacity: 0.8, depthWrite: false, fog: false });
+  for (let i = 0; i < 28; i++) {
+    const g = new T.Group();
+    g.add(new T.Mesh(boltCoreGeo, boltCoreMat), new T.Mesh(boltGlowGeo, boltGlowMat));
+    g.visible = false; scene.add(g);
+    bolts.push({ m: g, alive: false, s: 0, ox: 0, oy: 0, fork: null, side: 0 });
+  }
+  let boltCd = 0;
+  // てきの たま
+  const shots = [];
+  const shotMat = new T.MeshBasicMaterial({ color: 0xff3a8a });
+  for (let i = 0; i < 24; i++) {
+    const g = new T.Group();
+    g.add(new T.Mesh(new T.IcosahedronGeometry(0.45, 0), shotMat), glow(DANGER, 2.4, 0.8));
+    g.visible = false; scene.add(g);
+    shots.push({ m: g, alive: false, s: 0, ox: 0, oy: 0, vs: 0, vx: 0, vy: 0 });
+  }
+  function enemyShoot(e, spread) {
+    const vs = -7, t = Math.max(1, (e.s - d.s) / (d.speed - vs));
+    (spread ? [-1, 0, 1] : [0]).forEach((k) => {
+      const b = shots.find((q) => !q.alive);
+      if (!b) return;
+      Object.assign(b, { alive: true, s: e.s - 1, ox: e.ox, oy: e.oy, vs, vx: (d.ox - e.ox) / t + k * 2.2, vy: (d.oy - e.oy) / t });
+      b.m.visible = true;
+    });
+    beep(300, 0.18, 'triangle', 0.06, 520);
+  }
   const laser = new T.Group();
-  const lCore = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 1, 6).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+  const lCore = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 1, 6).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }));   // (未使用)
   const lGlow = new T.Mesh(new T.CylinderGeometry(0.26, 0.26, 1, 8).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: 0x3fe6ff, transparent: true, opacity: 0.45, depthWrite: false, fog: false }));
   const lEnd = new T.Mesh(new T.IcosahedronGeometry(0.7, 1), new T.MeshBasicMaterial({ color: 0x9ff4ff, transparent: true, opacity: 0.8, depthWrite: false, fog: false }));
   laser.add(lCore, lGlow);
   scene.add(laser, lEnd);
   laser.visible = lEnd.visible = false;
-  const lLight = new T.PointLight(0x5fe8ff, 0, 18);
+  const lLight = new T.PointLight(0x3a6aff, 0, 14);
   scene.add(lLight);
 
   // ---------- ドラゴン ----------
@@ -943,40 +1040,39 @@
   const laserBtn = $('laserBtn');
   function hud() {
     $('nGem').textContent = score;
-    $('progFill').style.width = (clamp((d.s - START) / (GOAL - START), 0, 1) * 100).toFixed(1) + '%';
-    laserBtn.style.setProperty('--e', (energy / 100).toFixed(3));
-    laserBtn.classList.toggle('empty', energy < 8);
+    const boss = ents.find((e) => e.type === 'boss');
+    const showBoss = boss && boss.active && !boss.done;
+    $('bossBar').classList.toggle('hide', !showBoss);
+    if (showBoss) $('bossFill').style.width = (boss.hp / boss.hp0 * 100).toFixed(0) + '%';
   }
   const choiceEl = $('choice');
   let choiceShown = null;
-  function choiceText(list) {
-    const out = [];
-    list.forEach((k) => { const ic = ICON[k]; if (out[out.length - 1] !== ic) out.push(ic); });
-    return out.join('');
-  }
   function updChoice() {
-    const f = forks.find((q) => d.s > q.s0 - 55 && d.s < q.s0 + q.ramp + 10 && !(d.forkId === q.id && d.locked && d.s > d.lockS + 14));
+    const f = forks.find((q) => d.s > q.s0 - 45 && d.s < q.s0 + q.ramp + 6 && !(d.forkId === q.id && d.locked && d.s > d.lockS + 10));
     if (!f) { if (choiceShown) { choiceEl.classList.add('hide'); choiceShown = null; } return; }
     if (choiceShown !== f) {
       choiceShown = f;
       const v = f.axis === 'y';
-      choiceEl.classList.toggle('v', v);
-      $('optA').innerHTML = `<b>${v ? '⬇️ した' : '⬅️ ひだり'}</b><span>${choiceText(f.a)}</span>`;
-      $('optB').innerHTML = `<b>${v ? '⬆️ うえ' : 'みぎ ➡️'}</b><span>${choiceText(f.b)}</span>`;
-      choiceEl.classList.remove('hide');
+      choiceEl.className = v ? 'y' : 'x';
+      $('optA').innerHTML = v ? '<i>↓</i><b>した</b>' : '<i>←</i><b>ひだり</b>';
+      $('optB').innerHTML = v ? '<i>↑</i><b>うえ</b>' : '<i>→</i><b>みぎ</b>';
+      beep(520, 0.12, 'triangle', 0.12); setTimeout(() => beep(780, 0.15, 'triangle', 0.12), 120);
     }
     let side;
+    const lockedHere = d.forkId === f.id && d.locked;
     if (d.forkId === f.id) side = d.side;
     else { const rg = regionAt(d.s, 0); side = f.axis === 'x' ? sgn(d.ox - rg.cx) : sgn(d.oy - rg.cy); }
     $('optA').classList.toggle('sel', side < 0);
     $('optB').classList.toggle('sel', side > 0);
-    choiceEl.classList.toggle('locked', d.forkId === f.id && d.locked);
+    choiceEl.classList.toggle('locked', lockedHere);
+    const nm = f.axis === 'x' ? (side < 0 ? 'ひだり' : 'みぎ') : (side < 0 ? 'した' : 'うえ');
+    $('chTitle').textContent = lockedHere ? nm + 'に けってい！' : 'どっちに いく？';
   }
 
   // ---------- ゲームの状態 ----------
   let state = 'title', stageIdx = 0;
   const d = { s: START, ox: 0, oy: 1, vx: 0, vy: 0, speed: 0, shake: 0, bumpCd: 0, boost: 0, forkId: null, side: 0, locked: false };
-  let score = 0, energy = 100, tm = 0;
+  let score = 0, tm = 0;
   const got = { ice: 0, rock: 0, enemy: 0, chest: 0 };
   let route = [];
   const best = (() => { try { return JSON.parse(localStorage.getItem('dragon3d_best') || '{}'); } catch (e) { return {}; } })();
@@ -1019,6 +1115,7 @@
     if (ST.kind === 'canyon') buildCanyon(); else if (ST.kind === 'cave') buildCave(); else buildNight();
     if (ST.kind !== 'cave') gate(GOAL + 2, ST.kind === 'night');
     placeAll();
+    placeSigns();
     applyEnv();
     camInit = false;
   }
@@ -1026,8 +1123,8 @@
     ents.forEach((e) => {
       e.done = false; e.heat = 0; e.anim = 0; e.hit = 0;
       e.s0 = e.s0 === undefined ? e.s : e.s0; e.s = e.s0; e.ox = e.bx; e.oy = e.by;
-      e.mesh.visible = e.type !== 'star';
-      e.mesh.scale.setScalar(e.type === 'chest' ? 1.25 : e.type === 'bat' ? 1.35 : e.type === 'ghost' ? 1.25 : e.type === 'star' ? 1.5 : 1);
+      e.mesh.visible = true; e.hp = e.hp0; e.active = false; e.fall = 0; e.sweepT = e.sweep ? -1 : undefined; e.shootCd = 1 + rnd();
+      e.mesh.scale.setScalar(e.type === 'chest' ? 1.25 : e.type === 'bat' ? 1.7 : e.type === 'ghost' ? 1.25 : e.type === 'boss' ? 3.6 : 1);
       if (e.mat) { e.mat.opacity = 0.88; e.mat.emissive.setHex(0x3a8fc0); }
       if (e.lid) e.lid.rotation.x = 0;
       if (e.type === 'lamp') { e.glass.emissive.setHex(0x000000); e.glass.color.setHex(0x5a4630); e.halo.visible = false; e.bd.visible = true; }
@@ -1042,7 +1139,9 @@
     else if (!world) loadStage(stageIdx);
     resetEnts();
     Object.assign(d, { s: START, ox: 0, oy: ST.kind === 'cave' ? 0.3 : 1.5, vx: 0, vy: 0, speed: 8, shake: 0, bumpCd: 0, boost: 0, forkId: null, side: 0, locked: false });
-    score = 0; energy = 100; route = [];
+    score = 0; route = []; boltCd = 0;
+    bolts.forEach((b) => { b.alive = false; b.m.visible = false; });
+    shots.forEach((b) => { b.alive = false; b.m.visible = false; });
     Object.keys(got).forEach((k) => { got[k] = 0; });
     state = 'play';
     $('title').classList.add('hide');
@@ -1056,7 +1155,8 @@
 
   function finish() {
     state = 'goal';
-    setLoop('fire', false); setLoop('laser', false);
+    setLoop('fire', false);
+    $('bossBar').classList.add('hide');
     $('ctrl').classList.add('hide');
     choiceEl.classList.add('hide');
     const ratio = MAX ? score / MAX : 0;
@@ -1113,21 +1213,22 @@
     beep(120, 0.25, 'square', 0.12, 60);
   }
   function defeat(e, how) {
-    e.done = true; e.anim = 0.4; got.enemy++;
+    e.done = true; e.anim = 0.4; if (how === 'fire') got.enemy++;
     gain(e.val, e, 'enemy');
     burst(entPos(e, tmpV), { n: 14, colors: e.type === 'ghost' ? [0xe8e0ff, 0xb090ff] : [0x6a3a9a, 0x2a1a3a, 0xffd23a], spd: 6, size: 0.35, grow: 0.3 });
+    if (e.type === 'spike') { say('こわした！', 'enemy'); beep(200, 0.2, 'sawtooth', 0.08, 80); return; }
+    if (e.type === 'boss') { say('ボス たいじ！', 'chest', 2); flash('rgba(255,240,150,.6)'); burst(entPos(e, tmpV), { n: 50, colors: [0xffd23a, 0xc8a8ff, 0xffffff], spd: 12, size: 0.5, spread: 3 }); [523, 659, 784, 1047].forEach((f2, k) => setTimeout(() => beep(f2, 0.2, 'triangle', 0.16), k * 110)); return; }
     say(e.type === 'ghost' ? 'おばけ たいじ！' : 'コウモリ たいじ！', 'enemy');
-    beep(how === 'laser' ? 1200 : 500, 0.2, 'square', 0.1, how === 'laser' ? 300 : 120);
+    beep(160, 0.22, 'square', 0.08, 60);
   }
   function hitByFire(e, dt) {
-    if (e.type === 'ghost') { hint('おばけは ⚡レーザー で！'); return; }
-    if (!['ice', 'icegate', 'lamp', 'bat'].includes(e.type)) return;
+    if (!['ice', 'icegate', 'lamp', 'bat', 'ghost', 'spike'].includes(e.type)) return;
     e.heat += dt;
     if (e.mat) e.mat.emissive.setHex(0xff7a30);
     if (e.type === 'icegate' && rnd() < 0.3) burst(entPos(e, tmpV).addScaledVector(F.t, -1.5), { n: 1, color: 0xffffff, spd: 2, up: 2, size: 0.6, grow: 3, life: 0.8, spread: 4 });
     if (e.heat < e.need) return;
     e.done = true;
-    if (e.type === 'bat') return defeat(e, 'fire');
+    if (e.enemy) return defeat(e, 'fire');
     if (e.type === 'lamp') {
       got.ice += 0;
       e.glass.emissive.setHex(0xffa040); e.glass.color.setHex(0xffd080); e.halo.visible = true; e.bd.visible = false;
@@ -1143,12 +1244,14 @@
     say(e.gate ? 'みちが ひらいた！' : 'とけた！', 'ice');
     beep(700, 0.3, 'sawtooth', 0.06, 200);
   }
-  function hitByLaser(e, dt) {
-    if (e.type === 'ice' || e.type === 'icegate') { if (rnd() < 0.4) burst(lEnd.position, { n: 2, color: 0xffffff, spd: 5, size: 0.15 }); hint('こおりは 🔥ほのお で！'); return; }
-    e.heat += dt;
-    if (e.heat < e.need) return;
+  // 青い たまが 当たった
+  function hitByBolt(e, at) {
+    if (e.type === 'ice' || e.type === 'icegate') { burst(at, { n: 4, color: 0xbfe6ff, spd: 5, size: 0.15 }); hint('こおりは 🔥ほのお で！'); beep(1800, 0.05, 'square', 0.03); return; }
+    e.hp--;
+    burst(at, { n: 5, colors: [0x6a9aff, 0xffffff], spd: 6, size: 0.18 });
+    if (e.hp > 0) { e.hit = 0.15; beep(e.type === 'boss' ? 180 : 420, 0.08, 'square', 0.05, 200); return; }
     e.done = true;
-    if (e.type === 'bat' || e.type === 'ghost') return defeat(e, 'laser');
+    if (e.enemy) { if (e.type !== 'spike') got.enemy++; else got.rock++; e.anim = 0.4; return defeat(e, 'laser'); }
     if (e.type === 'rock' || e.type === 'rockgate') {
       got.rock++; e.anim = 0.01;
       if (e.val) gain(e.val, e, 'rock');
@@ -1158,19 +1261,18 @@
       beep(90, 0.35, 'sawtooth', 0.14, 40);
       return;
     }
-    if (e.type === 'target') { e.anim = 0.8; gain(e.val, e, 'target'); say('めいちゅう！', 'target'); burst(entPos(e, tmpV), { n: 10, colors: [0xe83a2a, 0xffffff], spd: 5, size: 0.3 }); beep(1500, 0.15, 'triangle', 0.15); setTimeout(() => beep(1900, 0.2, 'triangle', 0.15), 100); return; }
-    if (e.type === 'star') { e.anim = 0.5; gain(e.val, e, 'star'); say('ながれぼし ゲット！', 'star'); flash('rgba(255,240,150,.5)'); burst(entPos(e, tmpV), { n: 24, colors: [0xfff3a0, 0xffffff, 0xffd23a], spd: 8, size: 0.35 }); [988, 1319, 1568].forEach((f2, k) => setTimeout(() => beep(f2, 0.2, 'triangle', 0.15), k * 90)); }
+    if (e.type === 'target') { e.anim = 0.8; gain(e.val, e, 'target'); say('めいちゅう！', 'target'); burst(entPos(e, tmpV), { n: 10, colors: [0xe83a2a, 0xffffff], spd: 5, size: 0.3 }); beep(1500, 0.12, 'triangle', 0.12); setTimeout(() => beep(1900, 0.15, 'triangle', 0.12), 90); }
   }
   function touch(e) {
     switch (e.type) {
       case 'gem': e.done = true; e.anim = 0.25; score++; burst(entPos(e, tmpV), { n: 5, color: 0xffe680, spd: 3, size: 0.18 }); beep(1320 + (score % 5) * 80, 0.12, 'triangle', 0.12); break;
-      case 'orb': e.done = true; e.anim = 0.3; energy = Math.min(100, energy + 45); pop('⚡+45', entPos(e, tmpV), 'orb'); say('チャージ！', 'orb'); burst(tmpV, { n: 10, color: 0x6ff0ff, spd: 4, size: 0.22 }); beep(600, 0.25, 'sine', 0.15, 1400); break;
-      case 'ring': e.done = true; e.anim = 0.5; d.boost = 2.0; gain(1, e, 'ring'); say('ブースト！', 'ring'); flash('rgba(255,230,120,.25)'); beep(400, 0.35, 'sawtooth', 0.08, 1200); break;
+      case 'ring': e.done = true; e.anim = 0.5; d.boost = 1.6; gain(1, e, 'ring'); say('ブースト！', 'ring'); flash('rgba(255,230,120,.25)'); beep(400, 0.35, 'sawtooth', 0.08, 1200); break;
       case 'chest': e.done = true; e.anim = 0.8; got.chest++; gain(e.val, e, 'chest'); say('たからばこ！', 'chest', 1.4); flash('rgba(255,220,90,.5)');
         burst(entPos(e, tmpV), { n: 36, colors: [0xffd23a, 0xff5a7a, 0x5ad0ff, 0x7aff8a, 0xffffff], spd: 7, up: 3, grav: 6, size: 0.25, life: 1.4 });
         [784, 988, 1175, 1568].forEach((f2, k) => setTimeout(() => beep(f2, 0.18, 'triangle', 0.15), k * 80)); break;
       case 'ice': case 'rock': bump(e, false); break;
-      case 'bat': case 'ghost': bump(e, true); break;
+      case 'bat': case 'ghost': case 'boss': bump(e, true); break;
+      case 'spike': bump(e, true); e.done = true; e.anim = 0.3; burst(entPos(e, tmpV), { n: 10, colors: [0x9ff0ff, 0xffffff], spd: 5, size: 0.3 }); break;
     }
   }
 
@@ -1186,13 +1288,10 @@
     if (keys.ArrowDown || keys.KeyS) jy = -1;
     const playing = state === 'play';
     const fireOn = playing && (firePress || !!keys.Space || !!keys.KeyZ);
-    const laserWant = playing && (laserPress || !!keys.KeyX || !!keys.ShiftLeft || !!keys.ShiftRight);
-    let laserOn = laserWant && energy > 2;
-    if (laserWant && !laserOn) hint('⚡が たりない… ⚡を あつめよう');
-    if (laserOn) energy = Math.max(0, energy - 32 * dt); else energy = Math.min(100, energy + 9 * dt);
+    const laserOn = playing && (laserPress || !!keys.KeyX || !!keys.ShiftLeft || !!keys.ShiftRight);
 
     if (playing || state === 'goal') {
-      const target = (state === 'goal' ? 4 : ST.speed) + (d.boost > 0 ? 12 : 0);
+      const target = (state === 'goal' ? 4 : ST.speed) + (d.boost > 0 ? 7 : 0);
       d.speed += (target - d.speed) * Math.min(1, dt * (d.speed < target ? (d.boost > 0 ? 4 : 0.9) : 2));
       d.s += d.speed * dt;
       if (playing) {
@@ -1251,7 +1350,6 @@
     dragon.updateMatrixWorld(true);
     dragon.userData.mouth.getWorldPosition(mouth);
     setLoop('fire', fireOn);
-    setLoop('laser', laserOn);
 
     // てき・もの
     let lHit = null, lHitDs = 58;
@@ -1259,46 +1357,81 @@
     ents.forEach((e) => {
       // 動くもの
       if (e.type === 'bat' && !e.done) {
-        e.ox = e.bx + Math.sin(tm * 1.3 + e.ph) * 2.2; e.oy = e.by + Math.sin(tm * 2.3 + e.ph) * 1.0;
+        if (!e.sweep) e.ox = e.bx + Math.sin(tm * 1.3 + e.ph) * 2.2;
+        e.oy = e.by + Math.sin(tm * 2.3 + e.ph) * (e.sweep ? 0.4 : 1.0);
         const fl = Math.sin(tm * 16 + e.ph) * 0.8;
         e.wings[0].rotation.z = fl; e.wings[1].rotation.z = fl;
-        if (Math.abs(e.s - d.s) < 80) placeObj(e.mesh, e.s, e.ox, e.oy);
+        if (Math.abs(e.s - d.s) < 80) { placeObj(e.mesh, e.s, e.ox, e.oy); e.mesh.rotateY(Math.PI); }
       }
       if (e.type === 'ghost' && !e.done) {
         const ds = e.s - d.s;
-        if (ds < 34 && ds > 0 && playing && inLane(e)) { e.ox += (d.ox - e.ox) * dt * 0.45; e.oy += (d.oy - e.oy) * dt * 0.35; }
-        if (Math.abs(ds) < 90) { placeObj(e.mesh, e.s, e.ox, e.oy + Math.sin(tm * 2 + e.ph) * 0.4); }
+        if (ds < 34 && ds > 0 && playing && inLane(e)) { e.ox += (d.ox - e.ox) * dt * 0.3; e.oy += (d.oy - e.oy) * dt * 0.25; }
+        if (Math.abs(ds) < 90) { placeObj(e.mesh, e.s, e.ox, e.oy + Math.sin(tm * 2 + e.ph) * 0.4); e.mesh.rotateY(Math.PI); }
       }
-      if (e.type === 'star' && !e.done) {
-        if (playing && d.s > e.trig && d.s < e.trig + 60) {
-          const k = (d.s - e.trig) / 60;
-          if (!e.mesh.visible) { e.mesh.visible = true; say('ながれぼし！ ⚡で ねらえ', 'star', 1.6); }
-          const rg = regionAt(d.s + 40, 0);
-          e.s = d.s + 40; e.ox = e.side * lerp(-14, 14, k); e.oy = rg.cy + rg.ry * 0.75 - k * 1.5;
+      // 上から おちてくる トゲ
+      if (e.type === 'spike' && !e.done && playing) {
+        const ds = e.s - d.s;
+        if (e.fall === 0 && ds < d.speed * 1.6 + 4 && ds > 0 && inLane(e)) { e.fall = 0.001; e.ox = clamp(d.ox + rr(-0.6, 0.6), e.ox - 4, e.ox + 4); e.vy = 0; }
+        if (e.fall > 0) {
+          e.fall += dt;
+          if (e.fall < 0.35) e.mesh.rotation.z = Math.sin(e.fall * 60) * 0.08;   // ぐらぐら
+          else { e.vy -= 16 * dt; e.oy += e.vy * dt; }
+          const rg = regionAt(e.s, e.lane ? e.lane.side : 0);
+          if (e.oy < rg.cy - rg.ry - 0.5) { e.done = true; e.anim = 0.2; burst(entPos(e, tmpV), { n: 8, colors: ST.kind === 'cave' ? [0x9ff0ff, 0xffffff] : [0x8a4a2a, 0x5a3020], spd: 5, grav: 10, size: 0.3 }); }
           placeObj(e.mesh, e.s, e.ox, e.oy);
-          e.mesh.rotateY(e.side > 0 ? 0 : Math.PI);
-          e.mesh.rotateY(-Math.PI / 2);
-          if (rnd() < 0.5) burst(e.mesh.position, { n: 1, color: 0xfff3a0, spd: 1, size: 0.3, life: 0.6 });
-        } else if (e.mesh.visible && d.s >= e.trig + 60) e.mesh.visible = false;
+        }
+      }
+      // コウモリの むれ（よこから とんでくる）
+      if (e.type === 'bat' && e.sweep && !e.done && playing) {
+        const ds = e.s - d.s;
+        if (e.sweepT < 0 && ds < 42) e.sweepT = 0;
+        if (e.sweepT >= 0) {
+          e.sweepT += dt;
+          const rg = regionAt(e.s, 0);
+          const k = clamp(e.sweepT / 3.2, 0, 1);
+          e.ox = lerp(e.bx, -e.sweep * (rg.rx + 6), k);
+          e.s += d.speed * dt * 0.35;
+        }
+      }
+      // おばけ：しばらく まえを とびながら たまを うつ
+      if (e.type === 'ghost' && !e.done && playing) {
+        const ds = e.s - d.s;
+        if (ds < 34 && ds > 12 && inLane(e)) {
+          e.s += d.speed * dt * 0.6;
+          e.shootCd -= dt;
+          if (e.shootCd <= 0) { e.shootCd = 2.2; enemyShoot(e, false); }
+        }
+      }
+      // ボス
+      if (e.type === 'boss' && !e.done && playing) {
+        if (!e.active && d.s > e.trig) { e.active = true; say('ボスが きた！', 'bump', 1.8); beep(110, 0.6, 'sawtooth', 0.12, 70); }
+        if (e.active) {
+          e.s = d.s + 26;
+          e.ox = Math.sin(tm * 0.7) * 5; e.oy = 2 + Math.sin(tm * 1.1) * 2;
+          e.shootCd -= dt;
+          if (e.shootCd <= 0) { e.shootCd = 1.7; enemyShoot(e, true); }
+          placeObj(e.mesh, e.s, e.ox, e.oy);
+          e.mesh.rotateY(Math.PI);
+          if (d.s > GOAL - 30) { e.done = true; e.anim = 0.6; say('ボスは にげた…', 'bump', 1.5); }
+        }
       }
       // 見た目
       if (e.type === 'gem' && e.mesh.visible) e.mesh.rotation.z = tm * 2 + e.s;
-      if (e.type === 'orb' && !e.done) e.ring.rotation.x = tm * 3;
       if (e.type === 'lamp' && e.done) e.halo.scale.setScalar(1 + Math.sin(tm * 9 + e.s) * 0.08);
       if (e.done && e.anim > 0) {
         e.anim -= dt;
         const a = Math.max(0, e.anim);
-        if (e.type === 'gem' || e.type === 'orb') e.mesh.scale.setScalar(1 + (0.3 - a) * 5);
+        if (e.type === 'gem') e.mesh.scale.setScalar(1 + (0.3 - a) * 5);
         else if (e.type === 'ice' || e.type === 'icegate') { const k = clamp(a / (e.gate ? 0.9 : 0.6), 0, 1); e.mesh.scale.set(k, k * k, k); e.mat.opacity = 0.88 * k; }
         else if (e.type === 'ring') e.mesh.scale.setScalar(1 + (0.5 - a) * 2);
         else if (e.type === 'chest') { e.lid.rotation.x = -Math.min(1.9, (0.8 - a) * 6); }
         else if (e.type === 'target') { e.mesh.rotateZ(dt * 12); e.mesh.scale.setScalar(Math.max(0.01, a / 0.8)); }
-        else if (e.type === 'bat' || e.type === 'ghost' || e.type === 'star') e.mesh.scale.multiplyScalar(0.85);
+        else if (e.enemy) e.mesh.scale.multiplyScalar(0.85);
         if (e.anim <= 0 && e.type !== 'chest') e.mesh.visible = false;
       }
       if (!playing || e.done) return;
       const ds = e.s - d.s;
-      if (ds < -4 || ds > 60) return;
+      if (ds < -4 || ds > 60 || e.type === 'boss') return;
       const lat = Math.hypot(e.ox - d.ox, e.oy - d.oy);
       // とびら（わかれみちを ふさぐ）
       if (e.gate) {
@@ -1306,39 +1439,73 @@
           d.s = e.s - 2.6; d.speed = 0;
           if (d.bumpCd <= 0) { bump(e, false); hint(e.type === 'icegate' ? '🔥ほのおで とかそう！' : '⚡レーザーで こわそう！'); }
         }
-      } else if (Math.abs(ds) < 1.8 && lat < e.r && e.type !== 'target' && e.type !== 'lamp' && e.type !== 'star') touch(e);
+      } else if (Math.abs(ds) < 1.8 && lat < e.r && e.type !== 'target' && e.type !== 'lamp') touch(e);
       if (e.done) return;
       // ほのお
       if (fireOn && ds > 0.5 && ds < 12 && (e.gate ? inLane(e) && d.locked : lat < 1.7 + ds * 0.18 + e.r * 0.4)) hitByFire(e, dt);
-      // レーザー（いちばん近いものに当たる）
-      if (laserOn && ds > 0.5 && ds < lHitDs && inLane(e) && ['rock', 'rockgate', 'bat', 'ghost', 'target', 'star', 'ice', 'icegate'].includes(e.type)) {
-        const ax = d.ox + d.vx * 0.035 * ds, ay = d.oy + d.vy * 0.035 * ds;
-        const la = Math.hypot(e.ox - ax, e.oy - ay);
-        if (e.gate ? d.locked : la < 1.3 + ds * 0.04 + e.r * 0.6) { lHit = e; lHitDs = ds; }
-      }
     });
-    if (laserOn && lHit) hitByLaser(lHit, dt);
 
-    // レーザーの見た目
-    laser.visible = lEnd.visible = laserOn;
-    lLight.intensity = laserOn ? 2.2 : 0;
-    if (laserOn) {
-      const endP = lHit ? entPos(lHit, new T.Vector3()) : worldAt(d.s + lHitDs, d.ox + d.vx * 0.035 * lHitDs, d.oy + d.vy * 0.035 * lHitDs, new T.Vector3());
-      if (lHit && lHit.gate) worldAt(lHit.s - 0.8, d.ox, d.oy, endP);
-      const dir = new T.Vector3().subVectors(endP, mouth);
-      const L = dir.length();
-      laser.position.copy(mouth);
-      laser.quaternion.setFromUnitVectors(upv, dir.normalize());
-      const wob = 1 + Math.sin(tm * 60) * 0.15;
-      lCore.scale.set(wob, L, wob); lGlow.scale.set(wob, L, wob);
-      lEnd.position.copy(endP); lEnd.scale.setScalar(lHit ? 1.2 + Math.random() * 0.5 : 0.5);
-      lLight.position.copy(mouth);
-      if (lHit && rnd() < 0.5) burst(endP, { n: 1, color: 0x9ff4ff, spd: 5, size: 0.15 });
+    // 青い たまを うつ
+    boltCd -= dt;
+    if (laserOn && boltCd <= 0) {
+      boltCd = 0.16;
+      const b = bolts.find((q) => !q.alive);
+      if (b) {
+        Object.assign(b, { alive: true, s: d.s + 1.2, ox: d.ox, oy: d.oy - 0.15, fork: d.forkId, side: d.side });
+        b.m.visible = true;
+        lLight.intensity = 2.5;
+        beep(760, 0.09, 'sawtooth', 0.045, 190);
+      }
     }
+    lLight.intensity *= 0.8;
+    lLight.position.copy(mouth);
+    bolts.forEach((b) => {
+      if (!b.alive) return;
+      const s0 = b.s;
+      b.s += (75 + d.speed) * dt;
+      const inL = (e) => !e.lane || (b.fork === e.lane.f.id && b.side === e.lane.side);
+      let hit = null, hs = 1e9;
+      ents.forEach((e) => {
+        if (e.done || !(e.hp > 0 || e.type === 'ice' || e.type === 'icegate')) return;
+        if (e.s < s0 - 1.5 || e.s > b.s + 1.5 || !inL(e)) return;
+        if (!e.gate && Math.hypot(e.ox - b.ox, e.oy - b.oy) > e.r + 0.5) return;
+        if (e.s < hs) { hit = e; hs = e.s; }
+      });
+      shots.forEach((q) => {
+        if (q.alive && q.s > s0 - 2 && q.s < b.s + 2 && Math.hypot(q.ox - b.ox, q.oy - b.oy) < 1.2) {
+          q.alive = false; q.m.visible = false; b.alive = false; b.m.visible = false;
+          burst(q.m.position, { n: 6, colors: [0xff3a8a, 0xffffff], spd: 4, size: 0.2 });
+        }
+      });
+      if (!b.alive) return;
+      if (hit) {
+        b.alive = false; b.m.visible = false;
+        hitByBolt(hit, worldAt(Math.min(hs, b.s) - 0.5, b.ox, b.oy, new T.Vector3()));
+        return;
+      }
+      if (b.s > d.s + 75) { b.alive = false; b.m.visible = false; return; }
+      worldAt(b.s, b.ox, b.oy, b.m.position);
+      frame(b.s, F);
+      b.m.up.copy(F.u);
+      b.m.lookAt(tmpV.copy(b.m.position).add(F.t));
+    });
+    // てきの たま
+    shots.forEach((q) => {
+      if (!q.alive) return;
+      q.s += q.vs * dt; q.ox += q.vx * dt; q.oy += q.vy * dt;
+      if (playing && Math.abs(q.s - d.s) < 1.2 && Math.hypot(q.ox - d.ox, q.oy - d.oy) < 1.4) {
+        q.alive = false; q.m.visible = false;
+        bump(q, true);
+        return;
+      }
+      if (q.s < d.s - 6 || !playing) { q.alive = false; q.m.visible = false; return; }
+      worldAt(q.s, q.ox, q.oy, q.m.position);
+      q.m.rotation.x += dt * 6;
+    });
     updParts(dt);
 
     // スピード線
-    lines.visible = d.boost > 0;
+    lines.visible = d.boost > 0 || (ST.kind === 'night' && playing);
     if (lines.visible) lines.children.forEach((m) => { m.position.z += dt * 60; if (m.position.z > 1) m.position.z -= 24; });
 
     // カメラ
@@ -1401,7 +1568,7 @@
     set(o) { Object.assign(d, o); },
     press(f, l) { firePress = !!f; laserPress = !!l; },
     start, load: loadStage,
-    info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, stage: ST.id, LEN, GOAL, MAX, score, s: d.s, state, forks: forks.map((f) => [Math.round(f.s0), Math.round(f.s1), f.axis]), route, ents: ents.length, energy, side: d.side, locked: d.locked, got }),
+    info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, stage: ST.id, LEN, GOAL, MAX, score, s: d.s, state, forks: forks.map((f) => [Math.round(f.s0), Math.round(f.s1), f.axis]), route, ents: ents.length, side: d.side, locked: d.locked, got }),
     ents: () => ents,
   };
 })();

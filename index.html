@@ -25,7 +25,7 @@ button{font:inherit;cursor:pointer;touch-action:none}
 .chip.gem{min-width:70px;text-align:center}
 .prog{flex:1;height:14px;background:var(--panel);border-radius:8px;overflow:hidden;max-width:420px;margin-left:auto}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb347,#ff6a2a)}
-.msg{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%) scale(.6);font-size:46px;font-weight:700;opacity:0;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.5);transition:transform .2s,opacity .2s;white-space:nowrap}
+.msg{position:fixed;left:50%;top:31%;transform:translate(-50%,-50%) scale(.6);font-size:46px;font-weight:700;opacity:0;pointer-events:none;text-shadow:0 3px 0 rgba(0,0,0,.5);transition:transform .2s,opacity .2s;white-space:nowrap}
 .msg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .msg.ice{color:#bff0ff}.msg.lamp{color:#ffcc66}.msg.bump{color:#ff8a7a}.msg.rock{color:#ff9af0}.msg.enemy{color:#d8b8ff}
 .msg.chest,.msg.star,.msg.ring{color:var(--gold)}.msg.orb{color:#7ff0ff}.msg.choice{color:#a8ffb0}
@@ -37,20 +37,32 @@ button{font:inherit;cursor:pointer;touch-action:none}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0}
 #flash.go{animation:flash .35s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
-#choice{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:10px;pointer-events:none}
-#choice.v{flex-direction:column-reverse}
-.opt{background:var(--panel);border:3px solid rgba(255,255,255,.25);border-radius:16px;padding:6px 14px;display:flex;align-items:center;gap:10px;font-size:20px;min-width:150px;justify-content:space-between;transition:transform .15s}
-.opt span{font-size:26px;letter-spacing:2px}
-.opt b{white-space:nowrap}
-.opt.sel{border-color:#a8ffb0;background:rgba(40,110,60,.7);transform:scale(1.08)}
-#choice.locked .opt:not(.sel){opacity:.35}
+#bossBar{white-space:nowrap;position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:var(--panel);border-radius:14px;padding:6px 12px;font-size:18px;font-weight:700;pointer-events:none}
+#bossBar div{width:min(40vw,320px);height:14px;background:rgba(255,255,255,.2);border-radius:8px;overflow:hidden}
+#bossBar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff3a8a,#b04aff);transition:width .15s}
+#choice{position:fixed;inset:0;pointer-events:none}
+#chTitle{position:absolute;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);font-size:40px;font-weight:700;background:rgba(20,16,30,.7);padding:6px 26px;border-radius:20px;white-space:nowrap;animation:chpulse 1s ease-in-out infinite}
+#choice.locked #chTitle{animation:none;color:#a8ffb0}
+@keyframes chpulse{50%{transform:translateX(-50%) scale(1.08)}}
+.opt{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;width:130px;height:130px;border-radius:50%;background:rgba(20,16,30,.55);border:5px solid rgba(255,255,255,.6);transition:transform .15s,opacity .3s,background .15s}
+.opt i{font-style:normal;font-size:70px;font-weight:900;line-height:.9}
+.opt b{font-size:22px;white-space:nowrap}
+#choice.x #optA{left:3%;top:44%;transform:translateY(-50%)}
+#choice.x #optB{right:3%;top:44%;transform:translateY(-50%)}
+#choice.y #optB{left:50%;top:22%;transform:translateX(-50%)}
+#choice.y #optA{left:50%;bottom:4%;transform:translateX(-50%)}
+#optA{border-color:#6ab8ff}#optB{border-color:#ffaa6a}
+#optA.sel{background:rgba(47,143,224,.9)}#optB.sel{background:rgba(224,112,47,.9)}
+#choice.x .opt.sel{transform:translateY(-50%) scale(1.2)}
+#choice.y .opt.sel{transform:translateX(-50%) scale(1.2)}
+#choice.locked .opt:not(.sel){opacity:0}
 </style>
 <div id="hud" class="hide">
   <div class="chip" id="stageName"></div>
   <div class="chip gem">💎 <span id="nGem">0</span></div>
-  <div class="prog"><i id="progFill"></i></div>
 </div>
-<div id="choice" class="hide"><div class="opt" id="optA"></div><div class="opt" id="optB"></div></div>
+<div id="bossBar" class="hide"><span>👻 ボス</span><div><i id="bossFill"></i></div></div>
+<div id="choice" class="hide"><div id="chTitle">どっちに いく？</div><div class="opt" id="optA"></div><div class="opt" id="optB"></div></div>
 <div id="pops"></div>
 <div id="flash"></div>
 <div id="msg" class="msg"></div>
@@ -65,18 +77,15 @@ button{font:inherit;cursor:pointer;touch-action:none}
 #fireBtn{right:calc(26px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));width:128px;height:128px;border:4px solid #ffd2a8;background:radial-gradient(circle at 40% 35%,#ffb066,#ff5a1f 70%);font-size:21px;box-shadow:0 6px 0 #a83210}
 #fireBtn span{font-size:42px}
 #fireBtn.on{transform:translateY(5px);box-shadow:0 1px 0 #a83210;filter:brightness(1.15)}
-#laserBtn{--e:1;right:calc(168px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));width:104px;height:104px;border:4px solid #bff4ff;background:#0f5f86;font-size:17px;box-shadow:0 6px 0 #0a3a56}
-#laserBtn::before{content:"";position:absolute;left:0;right:0;bottom:0;height:calc(var(--e)*100%);background:linear-gradient(#5fe8ff,#1aa0e0);z-index:0}
-#laserBtn>*{position:relative;z-index:1}
+#laserBtn{right:calc(168px + env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));width:110px;height:110px;border:4px solid #bcd4ff;background:radial-gradient(circle at 40% 35%,#6a9aff,#1a3ad0 70%);font-size:17px;box-shadow:0 6px 0 #0a1a70}
 #laserBtn span{font-size:34px}
-#laserBtn.on{transform:translateY(5px);box-shadow:0 1px 0 #0a3a56;filter:brightness(1.2)}
-#laserBtn.empty{filter:grayscale(.7) brightness(.8)}
+#laserBtn.on{transform:translateY(5px);box-shadow:0 1px 0 #0a1a70;filter:brightness(1.2)}
 </style>
 <div id="ctrl" class="hide">
   <div id="touch"></div>
   <div id="stickBase"><div id="stickKnob"></div></div>
   <div class="hint">ひだりがわを ゆびで うごかす</div>
-  <button id="laserBtn" class="act" aria-label="レーザー"><span>⚡</span><b>レーザー</b></button>
+  <button id="laserBtn" class="act" aria-label="レーザー"><span>💥</span><b>レーザー</b></button>
   <button id="fireBtn" class="act" aria-label="ほのお"><span>🔥</span><b>ほのお</b></button>
 </div>
 
@@ -107,7 +116,9 @@ button{font:inherit;cursor:pointer;touch-action:none}
   #laserBtn{width:84px;height:84px;font-size:13px;right:20px;bottom:calc(150px + env(safe-area-inset-bottom))}#laserBtn span{font-size:26px}
   .msg{font-size:32px}.msg.hint{font-size:20px}
   .stageBtn{min-height:96px;min-width:92px}.stageBtn .ic{font-size:30px}.stageBtn .nm{font-size:18px}
-  .opt{min-width:120px;font-size:15px;padding:4px 10px}.opt span{font-size:20px}
+  .opt{width:96px;height:96px}.opt i{font-size:50px}.opt b{font-size:17px}#chTitle{font-size:28px;top:calc(56px + env(safe-area-inset-top))}
+  #choice.y #optB{top:16%}#choice.y #optA{bottom:22%}
+  #bossBar{top:calc(52px + env(safe-area-inset-top));font-size:15px}#bossBar div{width:52vw}
   .big{font-size:20px;min-width:140px}
 }
 </style>
@@ -118,8 +129,8 @@ button{font:inherit;cursor:pointer;touch-action:none}
     <div class="rules">
       <b>👆</b><span>ひだりがわを ゆびで うごかして とぶ</span>
       <b>🔥</b><span>ほのお：こおりを とかす・ランタンに ひを つける</span>
-      <b>⚡</b><span>レーザー：いわを こわす・まと・おばけ・ながれぼしを うつ（⚡を つかう）</span>
-      <b>🔀</b><span>わかれみちは じぶんで えらぶ。🎁 たからばこが あるかも</span>
+      <b>💥</b><span>レーザー：まえに うつ。てき（<span style="color:#ff6a6a">あかく ひかる</span>）・いわ・まとを こわす</span>
+      <b>🔀</b><span>わかれみち：「どっちに いく？」が でたら、すきな ほうへ うごく</span>
     </div>
     <div id="stageBtns"></div>
   </div>
@@ -143,7 +154,7 @@ button{font:inherit;cursor:pointer;touch-action:none}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
-<script src="models.js?v=20261214a"></script>
-<script src="game.js?v=20261214a"></script>
+<script src="models.js?v=20261214b"></script>
+<script src="game.js?v=20261214c"></script>
 </body>
 </html>
